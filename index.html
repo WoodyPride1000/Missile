@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Kaneko Missile Demo 2025 (Web Canvas)</title>
+<style>
+  body { margin: 0; overflow: hidden; background-color: #000; }
+  #missileCanvas { display: block; background-color: #000; }
+</style>
+</head>
+<body>
+
+<canvas id="missileCanvas"></canvas>
+
+<script>
+// --- 定数とグローバル変数 ---
+const W = 1280; // 幅 (Width)
+const H = 720;  // 高さ (Height)
+const NUM = 8000; // ミサイルの数
+
+const canvas = document.getElementById('missileCanvas');
+const ctx = canvas.getContext('2d');
+
+// キャンバスサイズの設定
+canvas.width = W;
+canvas.height = H;
+
+// ミサイル構造体 (JavaScriptオブジェクト)
+class Missile {
+  constructor(x, y, vx, vy, life = 255, expl = 0) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.life = life; // 寿命
+    this.expl = expl; // 爆発フラグ
+  }
+}
+
+let missiles = [];
+const gravity = 0.3; // 重力加速度
+
+// --- 初期化 ---
+function init() {
+  missiles = [];
+  for (let i = 0; i < NUM; i++) {
+    // 角度と速度をランダムに決定 (Cコードのロジックを再現)
+    const angle = Math.random() * 2 * Math.PI;
+    const speed = 5 + Math.floor(Math.random() * 10);
+    
+    // Y軸方向の初期速度を強めに上向きにする
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed - 15; 
+    
+    missiles.push(new Missile(W / 2, H - 50, vx, vy));
+  }
+}
+
+// --- メインループ ---
+function update() {
+  // 画面クリア (Cコードの memset(buf, 0, ...))
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  // 加算合成モードを有効化 (よりリアルな爆発の輝きのため)
+  ctx.globalCompositeOperation = 'lighter'; 
+
+  for (let i = 0; i < missiles.length; i++) {
+    const m = missiles[i];
+    if (m.life <= 0) continue;
+
+    if (m.expl) {
+      // 爆発処理 (白いランダムな点を描画)
+      ctx.fillStyle = '#FFFFFF';
+      for (let j = 0; j < 50; j++) {
+        const x = m.x + Math.floor(Math.random() * 60) - 30;
+        const y = m.y + Math.floor(Math.random() * 60) - 30;
+        ctx.fillRect(x, y, 2, 2); // 2x2の点
+      }
+      m.life--;
+      continue;
+    }
+
+    // 物理更新 (放物線運動と重力)
+    m.x += m.vx;
+    m.y += m.vy;
+    m.vy += gravity;
+
+    // 境界チェックと爆発開始
+    if (m.x < 0 || m.x > W || m.y < 0 || m.y > H) {
+      m.expl = 1;
+      m.life = 30;
+      continue;
+    }
+
+    // ミサイル本体の描画 (赤色)
+    // Cコードの 0x00ff0000 (赤) と周囲のピクセルを再現
+    
+    // 本体 (赤)
+    ctx.fillStyle = '#FF0000';
+    ctx.fillRect(m.x - 1, m.y - 1, 3, 3); 
+
+    // 周囲 (ピンク、輝き)
+    ctx.fillStyle = '#FF8888';
+    ctx.fillRect(m.x - 2, m.y, 1, 1);
+    ctx.fillRect(m.x + 2, m.y, 1, 1);
+    ctx.fillRect(m.x, m.y - 2, 1, 1);
+    ctx.fillRect(m.x, m.y + 2, 1, 1);
+  }
+  
+  // 寿命が尽きたミサイルを配列から除去 (メモリ効率のため)
+  missiles = missiles.filter(m => m.life > 0);
+  
+  // 描画を繰り返す
+  requestAnimationFrame(update);
+}
+
+// 開始
+init();
+update();
+</script>
+
+</body>
+</html>
